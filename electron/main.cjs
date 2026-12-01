@@ -24,6 +24,7 @@ function createWindow() {
     height: 850,
     minWidth: 900,
     minHeight: 650,
+    icon: path.join(__dirname, '..', 'public', 'icon.ico'),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

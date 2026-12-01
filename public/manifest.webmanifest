@@ -1,7 +1,7 @@
 {
   "name": "svindli",
   "short_name": "svindli",
-  "theme_color": "#1976d2",
+  "theme_color": "#0b3d34",
   "background_color": "#fafafa",
   "display": "standalone",
   "scope": "./",

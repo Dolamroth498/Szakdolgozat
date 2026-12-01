@@ -72,15 +72,17 @@
     "files": [
       "electron/**/*",
       "dist/svindli/browser/**/*",
+      "public/icon.ico",
       "package.json"
     ],
     "win": {
       "target": "nsis",
-      "signAndEditExecutable": false
+      "icon": "public/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
+      "uninstallDisplayName": "Svindli",
       "artifactName": "${productName}-Setup-${version}.${ext}"
     }
   }
