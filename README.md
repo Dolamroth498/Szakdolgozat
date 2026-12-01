@@ -12,6 +12,32 @@ ng serve
 
 Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
 
+## Windows desktop application
+
+The Electron desktop wrapper runs the Angular application in a dedicated,
+sandboxed window. Install dependencies and start desktop development mode:
+
+```bash
+npm install --legacy-peer-deps
+npm run desktop:dev
+```
+
+The legacy peer-dependency option is needed because the current AngularFire
+peer-version range does not include the Angular 19 version used by this project.
+
+To create a Windows NSIS installer, run:
+
+```bash
+npm run desktop:build
+```
+
+The installer is written to `release/Svindli-Setup-0.0.0.exe`. The installer
+is unsigned, so Windows may display a SmartScreen warning. The packaged
+application loads the production Angular browser build through its own secure
+`svindli://` protocol. Firebase-backed features still require network access
+and use the Firebase project configured for the application. The Electron
+wrapper does not include Firebase administrator credentials.
+
 ## Code scaffolding
 
 Angular CLI includes powerful code scaffolding tools. To generate a new component, run:

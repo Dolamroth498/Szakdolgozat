@@ -1,10 +1,13 @@
 {
   "name": "svindli",
   "version": "0.0.0",
+  "main": "electron/main.cjs",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "desktop:dev": "concurrently -k \"ng serve --host 127.0.0.1\" \"wait-on http://127.0.0.1:4200 && electron . --dev\"",
+    "desktop:build": "ng build --configuration production && electron-builder --win nsis",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "test:ai-simulation": "ng test --watch=false --include=src/app/game/ai-simulation.spec.ts",
@@ -44,6 +47,9 @@
     "@types/express": "^4.17.17",
     "@types/jasmine": "~5.1.0",
     "@types/node": "^18.18.0",
+    "concurrently": "^9.1.2",
+    "electron": "^34.0.0",
+    "electron-builder": "^25.1.8",
     "firebase-tools": "^14.0.0",
     "jasmine-core": "~5.4.0",
     "karma": "~6.4.0",
@@ -51,6 +57,31 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
-    "typescript": "~5.6.2"
+    "typescript": "~5.6.2",
+    "wait-on": "^8.0.2"
+  },
+  "build": {
+    "appId": "hu.svindli.desktop",
+    "productName": "Svindli",
+    "directories": {
+      "output": "release"
+    },
+    "asarUnpack": [
+      "dist/svindli/browser/**/*"
+    ],
+    "files": [
+      "electron/**/*",
+      "dist/svindli/browser/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    }
   }
 }

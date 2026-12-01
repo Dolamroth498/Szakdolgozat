@@ -8,6 +8,9 @@ import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { firebaseConfig } from './firebase.config';
 
+const isDesktopApp =
+  typeof window !== 'undefined' && window.location.protocol === 'svindli:';
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
@@ -23,7 +26,7 @@ export const appConfig: ApplicationConfig = {
       return firestore;
     }),
     provideServiceWorker('ngsw-worker.js', {
-      enabled: !isDevMode(),
+      enabled: !isDevMode() && !isDesktopApp,
       registrationStrategy: 'registerWhenStable:30000'
     }),
   ]
