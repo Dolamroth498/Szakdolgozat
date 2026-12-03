@@ -427,6 +427,10 @@
   }
 }
 
+.game-setup button {
+  margin: 0.35rem;
+}
+
 .game-setup button.selected {
   outline: 3px solid $button-text-color;
   font-weight: bold;

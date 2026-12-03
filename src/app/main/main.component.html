@@ -7,4 +7,25 @@
   <div class="actions">
     <button type="button" (click)="startNewGame()">Új játék</button>
   </div>
+  <section class="game-rules" aria-labelledby="game-rules-title">
+    <h2 id="game-rules-title">Játékszabályok röviden</h2>
+    <ul>
+      <li>A játék 32 lapos magyar kártyával, 3 vagy 4 játékossal zajlik.</li>
+      <li>
+        A játékosok sorban egy-egy lapot tesznek le. A bemondás sorrendje:
+        VII, VIII, IX, X, alsó, felső, király, ász, majd újra VII.
+      </li>
+      <li>A lerakott lap értékének nem kell egyeznie a bemondással: lehet blöffölni.</li>
+      <li>
+        A következő játékos „Svindli!” felkiáltással kihívhatja az előző lerakást.
+        Az első lap nem hívható ki. A lapot felfordítják: blöff esetén a blöffölő,
+        igaz bemondás esetén a kihívó veszi fel a dobópaklit.
+      </li>
+      <li>
+        Az a játékos nyer, akinek először elfogynak a lapjai, ha a záró lerakását
+        nem leplezik le. A 15 perces játékidő végén a legkevesebb lappal rendelkező
+        játékos nyer; holtverseny esetén döntetlen az eredmény.
+      </li>
+    </ul>
+  </section>
 </div>
