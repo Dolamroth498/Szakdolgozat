@@ -85,6 +85,17 @@ describe('GameStateStorageService', () => {
     });
   });
 
+  it('rejects a saved dealer that is not part of the game', () => {
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({ ...gameState, dealerPlayerId: 'missing-player' })
+    );
+
+    expect(() => storage.load()).toThrowError(
+      'A mentett játékállapot formátuma érvénytelen.'
+    );
+  });
+
   it('restores bluff and successful challenge counters', () => {
     const stateWithBluffStats: GameState = {
       ...gameState,

@@ -36,6 +36,20 @@ import {
   STORE_ITEMS,
 } from '../store/store.catalog';
 
+export function calculateWinReward(
+  outcome: 'win' | 'loss' | 'draw',
+  mode: 'computer' | 'human'
+): { coins: number; points: number } {
+  if (outcome !== 'win') {
+    return { coins: 0, points: 0 };
+  }
+
+  return {
+    coins: 15,
+    points: mode === 'human' ? 15 : 0,
+  };
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -253,16 +267,18 @@ export class UserService {
       const profile = profileSnapshot.data();
       const won = outcome === 'win';
       const draw = outcome === 'draw';
-      const coinReward = mode === 'computer' && won ? 15 : 0;
+      const reward = calculateWinReward(outcome, mode);
+      const coinReward = reward.coins;
+      const pointReward = reward.points;
       const coins = this.statOrZero(profile['coins']) + coinReward;
-      const points = this.statOrZero(profile['points']);
+      const points = this.statOrZero(profile['points']) + pointReward;
       const wins = this.statOrZero(profile['wins']) + (won ? 1 : 0);
       const draws = this.statOrZero(profile['draws']) + (draw ? 1 : 0);
       const gamesPlayed = this.statOrZero(profile['gamesPlayed']) + 1;
 
       transaction.update(profileRef, {
         coins: increment(coinReward),
-        points: increment(0),
+        points: increment(pointReward),
         wins: increment(won ? 1 : 0),
         draws: increment(draw ? 1 : 0),
         gamesPlayed: increment(1),

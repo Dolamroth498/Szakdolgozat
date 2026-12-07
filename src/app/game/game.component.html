@@ -49,6 +49,15 @@
             {{ formatTime(gameSecondsRemaining) }}
           </p>
           <p>{{ gameState.discardPile.length }} lap</p>
+          <p
+            *ngIf="gameState.pendingWinnerId &&
+              gameState.revealDeadline === undefined &&
+              !isLocalHumanGame"
+            class="final-challenge-countdown"
+            role="timer"
+            aria-live="off">
+            Kihívási idő: {{ challengeSecondsRemaining }} másodperc
+          </p>
           <div
             *ngIf="gameState.lastMove"
             class="last-played-card card-back-pile"
@@ -82,7 +91,7 @@
   </div>
 
   <div
-    *ngIf="showChallengeRevealDialog && !isLocalTurnLocked"
+    *ngIf="showChallengeRevealDialog"
     class="challenge-overlay"
     role="dialog"
     aria-modal="true"
@@ -102,7 +111,8 @@
   </div>
 
   <div
-    *ngIf="challengeResultMessage && !gameState?.gameFinished && !isLocalTurnLocked"
+    *ngIf="challengeResultMessage && !gameState?.gameFinished &&
+      (!isLocalTurnLocked || isLocalHumanGame)"
     class="challenge-overlay"
     role="dialog"
     aria-modal="true"
@@ -204,16 +214,29 @@
   aria-modal="true"
   aria-labelledby="turn-pin-title">
   <section class="pin-dialog">
-    <h2 id="turn-pin-title">Add át a készüléket</h2>
-    <p>Most {{ currentPlayer.name }} következik.</p>
-    <p *ngIf="currentTurnHasPin">
+    <h2 id="turn-pin-title">
+      {{ isLocalChallengeResponsePending
+        ? 'Kihívás vagy tovább?'
+        : 'Add át a készüléket' }}
+    </h2>
+    <p>
+      Most {{ localChallengeResponder?.name ?? currentPlayer.name }}
+      {{ isLocalChallengeResponsePending ? 'válaszol' : 'következik' }}.
+    </p>
+    <p *ngIf="isLocalChallengeResponsePending">
+      Add meg a PIN-kódodat, majd döntsd el, hogy kihívod-e
+      {{ lastMovePlayerName }} lerakását.
+    </p>
+    <p *ngIf="!isLocalChallengeResponsePending && currentTurnHasPin">
       Add meg a 4 számjegyű PIN-kódodat a lapjaid megtekintéséhez.
     </p>
-    <p *ngIf="!currentTurnHasPin">
+    <p *ngIf="!isLocalChallengeResponsePending && !currentTurnHasPin">
       Ehhez a játékoshoz még nincs PIN beállítva. Hozz létre egy saját,
       4 számjegyű PIN-kódot.
     </p>
-    <form (ngSubmit)="unlockCurrentTurn()">
+    <form
+      *ngIf="isLocalChallengeResponsePending; else unlockTurnForm"
+      (ngSubmit)="respondToLocalChallenge(false)">
       <label for="turn-pin">Saját PIN-kód</label>
       <input
         id="turn-pin"
@@ -225,10 +248,29 @@
         pattern="[0-9]{4}"
         [(ngModel)]="turnPinInput">
       <p *ngIf="turnPinError" role="alert">{{ turnPinError }}</p>
-      <button type="submit">
-        {{ currentTurnHasPin ? 'Feloldás' : 'PIN beállítása és feloldás' }}
+      <button type="button" (click)="respondToLocalChallenge(true)">
+        PIN megadása és kihívás
       </button>
+      <button type="submit">PIN megadása és tovább</button>
     </form>
+    <ng-template #unlockTurnForm>
+      <form (ngSubmit)="unlockCurrentTurn()">
+        <label for="turn-pin">Saját PIN-kód</label>
+        <input
+          id="turn-pin"
+          name="turnPin"
+          type="password"
+          inputmode="numeric"
+          autocomplete="off"
+          maxlength="4"
+          pattern="[0-9]{4}"
+          [(ngModel)]="turnPinInput">
+        <p *ngIf="turnPinError" role="alert">{{ turnPinError }}</p>
+        <button type="submit">
+          {{ currentTurnHasPin ? 'Feloldás' : 'PIN beállítása és feloldás' }}
+        </button>
+      </form>
+    </ng-template>
   </section>
 </div>
 

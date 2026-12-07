@@ -204,6 +204,9 @@ export class GameStateStorageService {
       state.currentPlayerIndex! >= 0 &&
       state.currentPlayerIndex! < state.players.length &&
       typeof state.nextCardValue === 'string' &&
+      (state.dealerPlayerId === undefined ||
+        (typeof state.dealerPlayerId === 'string' &&
+          state.players.some(player => player.id === state.dealerPlayerId))) &&
       (state.roundsStarted === undefined ||
         (Number.isInteger(state.roundsStarted) && state.roundsStarted >= 1)) &&
       (state.successfulBluffCount === undefined ||
@@ -218,8 +221,28 @@ export class GameStateStorageService {
         typeof state.pendingWinnerId === 'string') &&
       (state.challengeDeadline === undefined ||
         typeof state.challengeDeadline === 'number') &&
-      (state.pendingWinnerId === undefined) ===
-        (state.challengeDeadline === undefined) &&
+      (state.pendingWinnerId === undefined ||
+        state.challengeDeadline !== undefined ||
+        (Array.isArray(state.localChallengeResponderIds) &&
+          state.localChallengeResponderIds.length > 0)) &&
+      (state.challengeDeadline === undefined ||
+        state.pendingWinnerId !== undefined) &&
+      (state.localChallengeResponderIds === undefined ||
+        (Array.isArray(state.localChallengeResponderIds) &&
+          state.localChallengeResponderIds.length > 0 &&
+          Number.isInteger(state.localChallengeResponseIndex) &&
+          state.localChallengeResponseIndex! >= 0 &&
+          state.localChallengeResponseIndex! <
+            state.localChallengeResponderIds.length &&
+          new Set(state.localChallengeResponderIds).size ===
+            state.localChallengeResponderIds.length &&
+          state.localChallengeResponderIds.every(
+            id => typeof id === 'string' &&
+              state.players?.some(player => player.id === id) &&
+              id !== state.lastMove?.playerId
+          ))) &&
+      (state.localChallengeResponseIndex === undefined ||
+        state.localChallengeResponderIds !== undefined) &&
       (state.aiFinalChallengeDeadline === undefined ||
         typeof state.aiFinalChallengeDeadline === 'number') &&
       (state.revealDeadline === undefined ||

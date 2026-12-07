@@ -29,6 +29,8 @@ export interface GameState {
 
   gameId?: string;
 
+  dealerPlayerId?: string;
+
   startedAt?: number;
 
   gameDeadline?: number;
@@ -38,6 +40,10 @@ export interface GameState {
   pausedAt?: number;
 
   localTurnLockedAt?: number;
+
+  localChallengeResponderIds?: string[];
+
+  localChallengeResponseIndex?: number;
 
   challengeRevealStartedAt?: number;
 

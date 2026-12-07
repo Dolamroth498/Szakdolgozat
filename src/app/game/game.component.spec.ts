@@ -7,6 +7,7 @@ import { GameService } from './game.service';
 import { GameControlService } from './game-control.service';
 import { GameState } from './game.state.model';
 import { GameStateStorageService } from './game-state-storage.service';
+import { LocalPlayerPinService } from './local-player-pin.service';
 import { UserService } from '../user/user.service';
 
 describe('GameComponent', () => {
@@ -325,6 +326,96 @@ describe('GameComponent', () => {
     fixture.destroy();
   }));
 
+  it('randomly selects a dealer and starts with the player after them', fakeAsync(() => {
+    spyOn(Math, 'random').and.returnValue(0);
+    const fixture = TestBed.createComponent(GameComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.aiOpponentCount = 2;
+    component.startNewGame();
+
+    expect(component.gameState.dealerPlayerId).toBe('human');
+    expect(component.gameState.currentPlayerIndex).toBe(1);
+    expect(component.gameState.players.map(player => player.cards.length))
+      .toEqual([10, 11, 11]);
+    expect(component.currentPlayer.id).toBe('ai-1');
+
+    fixture.destroy();
+    tick(1);
+  }));
+
+  it('deals four-player games starting to the right of the random dealer', fakeAsync(() => {
+    spyOn(Math, 'random').and.returnValue(0.5);
+    const fixture = TestBed.createComponent(GameComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.aiOpponentCount = 3;
+    component.startNewGame();
+
+    expect(component.gameState.dealerPlayerId).toBe('ai-2');
+    expect(component.gameState.currentPlayerIndex).toBe(3);
+    expect(component.gameState.players.map(player => player.cards.length))
+      .toEqual([8, 8, 8, 8]);
+    expect(component.currentPlayer.id).toBe('ai-3');
+
+    fixture.destroy();
+    tick(1);
+  }));
+
+  it('lets any AI challenge a human move even when a human is next', fakeAsync(() => {
+    const now = Date.now();
+    const state: GameState = {
+      players: [
+        { id: 'human', name: 'Te', cards: [{ suit: 'piros', value: 'VII' }], isAI: false },
+        { id: 'ai-1', name: 'AI 1', cards: [{ suit: 'tök', value: 'VIII' }], isAI: true },
+        { id: 'ai-2', name: 'AI 2', cards: [{ suit: 'makk', value: 'IX' }], isAI: true },
+        { id: 'ai-3', name: 'AI 3', cards: [{ suit: 'zöld', value: 'X' }], isAI: true },
+      ],
+      discardPile: [{ suit: 'piros', value: 'VIII' }],
+      currentPlayerIndex: 0,
+      nextCardValue: 'IX',
+      lastMove: {
+        playerId: 'human',
+        declaredValue: 'VIII',
+        cards: [{ suit: 'piros', value: 'VIII' }],
+        count: 1,
+        timestamp: now,
+      },
+      moveCount: 2,
+      gameFinished: false,
+    };
+    TestBed.inject(GameStateStorageService).save(state);
+    const aiService = TestBed.inject(AiService);
+    const challengeDecision = spyOn(aiService, 'shouldCallSvindli')
+      .and.callFake(player => player.id === 'ai-2');
+    const fixture = TestBed.createComponent(GameComponent);
+    fixture.detectChanges();
+
+    tick(3_000);
+
+    expect(challengeDecision).toHaveBeenCalledWith(
+      jasmine.objectContaining({ id: 'ai-1' }),
+      fixture.componentInstance.gameState,
+      'medium'
+    );
+    expect(challengeDecision).toHaveBeenCalledWith(
+      jasmine.objectContaining({ id: 'ai-2' }),
+      fixture.componentInstance.gameState,
+      'medium'
+    );
+    expect(challengeDecision).not.toHaveBeenCalledWith(
+      jasmine.objectContaining({ id: 'ai-3' }),
+      jasmine.anything(),
+      jasmine.anything()
+    );
+    expect(fixture.componentInstance.gameState.pendingChallengerId).toBe('ai-2');
+    expect(fixture.componentInstance.gameState.revealDeadline).toBeDefined();
+
+    fixture.destroy();
+  }));
+
   it('freezes the countdown and blocks moves while paused, then resumes the timer', fakeAsync(() => {
     const fixture = TestBed.createComponent(GameComponent);
     fixture.detectChanges();
@@ -418,7 +509,7 @@ describe('GameComponent', () => {
     tick(3_000);
   }));
 
-  it('chooses a random starting player for a new AI game', fakeAsync(() => {
+  it('starts to the right of a randomly chosen dealer in a new AI game', fakeAsync(() => {
     spyOn(Math, 'random').and.returnValue(0.99);
     const fixture = TestBed.createComponent(GameComponent);
     fixture.detectChanges();
@@ -426,14 +517,15 @@ describe('GameComponent', () => {
     fixture.componentInstance.startNewGame();
     flushMicrotasks();
 
-    expect(fixture.componentInstance.gameState.currentPlayerIndex).toBe(2);
-    expect(fixture.componentInstance.currentPlayer.isAI).toBeTrue();
+    expect(fixture.componentInstance.gameState.dealerPlayerId).toBe('ai-2');
+    expect(fixture.componentInstance.gameState.currentPlayerIndex).toBe(0);
+    expect(fixture.componentInstance.currentPlayer.isAI).toBeFalse();
 
     fixture.destroy();
     tick(3_000);
   }));
 
-  it('creates a PIN-protected local lobby and pauses timers until the next player unlocks', async () => {
+  it('plays the first local move normally, then runs the PIN challenge response cycle', async () => {
     userServiceMock.currentUserSnapshot = {
       id: 'signed-in-user',
       name: 'Bejelentkezett',
@@ -463,6 +555,16 @@ describe('GameComponent', () => {
       'Csilla',
     ]);
     expect(component.gameState.profileId).toBe('signed-in-user');
+    const dealerIndex = component.gameState.players.findIndex(
+      player => player.id === component.gameState.dealerPlayerId
+    );
+    expect(dealerIndex).toBeGreaterThanOrEqual(0);
+    expect(component.gameState.currentPlayerIndex)
+      .toBe((dealerIndex + 1) % component.gameState.players.length);
+    expect(component.gameState.players.map(player => player.cards.length))
+      .toEqual(component.gameState.players.map((_, index) =>
+        index === dealerIndex ? 10 : 11
+      ));
     expect(component.showTurnPinDialog).toBeTrue();
 
     component.turnPinInput = '0000';
@@ -474,19 +576,200 @@ describe('GameComponent', () => {
     expect(component.isLocalTurnLocked).toBeFalse();
 
     component.selectedCards = [component.currentPlayer.cards[0]];
+    component.playSelectedCards();
+    expect(component.gameState.moveCount).toBe(1);
+    expect(component.gameState.localChallengeResponderIds).toBeUndefined();
+
+    component.turnPinInput = '1234';
+    await component.unlockCurrentTurn();
+    expect(component.isLocalTurnLocked).toBeFalse();
+
+    component.selectedCards = [component.currentPlayer.cards[0]];
     const deadlineBeforeHandoff = component.gameState.gameDeadline;
     component.playSelectedCards();
     expect(component.isLocalTurnLocked).toBeTrue();
+    const lastMoverIndex = component.gameState.players.findIndex(
+      player => player.id === component.gameState.lastMove?.playerId
+    );
+    const expectedResponderIds = Array.from(
+      { length: component.gameState.players.length - 1 },
+      (_, index) => component.gameState.players[
+        (lastMoverIndex - index - 1 + component.gameState.players.length) %
+        component.gameState.players.length
+      ].id
+    );
+    expect(component.gameState.localChallengeResponderIds)
+      .toEqual(expectedResponderIds);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.game-table')).toBeNull();
 
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(component.gameState.gameDeadline).toBe(deadlineBeforeHandoff);
 
-    component.turnPinInput = '1234';
-    await component.unlockCurrentTurn();
+    for (const responderId of expectedResponderIds) {
+      expect(component.localChallengeResponder?.id).toBe(responderId);
+      component.turnPinInput = '1234';
+      await component.respondToLocalChallenge(false);
+    }
+
+    expect(component.gameState.localChallengeResponderIds).toBeUndefined();
+    expect(component.unlockedPlayerId).toBe(component.currentPlayer.id);
     expect(component.isLocalTurnLocked).toBeFalse();
     expect(component.gameState.gameDeadline).toBeGreaterThan(deadlineBeforeHandoff!);
+
+    fixture.destroy();
+  });
+
+  it('asks each other local player in order and lets the next player continue without a second PIN', async () => {
+    const gameId = 'local-challenge-responses';
+    await TestBed.inject(LocalPlayerPinService).savePins(gameId, {
+      p1: '1111',
+      p2: '2222',
+      p3: '3333',
+      p4: '4444',
+    });
+    const now = Date.now();
+    const state: GameState = {
+      players: [
+        { id: 'p1', name: 'Anna', cards: [{ suit: 'piros', value: 'VII' }], isAI: false },
+        { id: 'p2', name: 'Béla', cards: [{ suit: 'tök', value: 'VIII' }], isAI: false },
+        { id: 'p3', name: 'Csilla', cards: [{ suit: 'makk', value: 'IX' }], isAI: false },
+        { id: 'p4', name: 'Dénes', cards: [{ suit: 'zöld', value: 'X' }], isAI: false },
+      ],
+      discardPile: [{ suit: 'piros', value: 'VII' }],
+      gameId,
+      currentPlayerIndex: 1,
+      nextCardValue: 'IX',
+      lastMove: {
+        playerId: 'p1',
+        declaredValue: 'VIII',
+        cards: [{ suit: 'piros', value: 'VII' }],
+        count: 1,
+        timestamp: now,
+      },
+      moveCount: 2,
+      localTurnLockedAt: now,
+      localChallengeResponderIds: ['p4', 'p3', 'p2'],
+      localChallengeResponseIndex: 0,
+      gameFinished: false,
+    };
+    TestBed.inject(GameStateStorageService).save(state);
+    const fixture = TestBed.createComponent(GameComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    expect(component.localChallengeResponder?.id).toBe('p4');
+    component.turnPinInput = '4444';
+    await component.respondToLocalChallenge(false);
+    expect(component.localChallengeResponder?.id).toBe('p3');
+
+    component.turnPinInput = '3333';
+    await component.respondToLocalChallenge(false);
+    expect(component.localChallengeResponder?.id).toBe('p2');
+
+    component.turnPinInput = '2222';
+    await component.respondToLocalChallenge(false);
+    expect(component.gameState.localChallengeResponderIds).toBeUndefined();
+    expect(component.unlockedPlayerId).toBe('p2');
+    expect(component.isLocalTurnLocked).toBeFalse();
+
+    fixture.destroy();
+  });
+
+  it('lets a named local player challenge and authenticate their response with their own PIN', async () => {
+    const gameId = 'local-challenge-auth';
+    await TestBed.inject(LocalPlayerPinService).savePins(gameId, {
+      p1: '1111',
+      p2: '2222',
+      p3: '3333',
+    });
+    const now = Date.now();
+    const state: GameState = {
+      players: [
+        { id: 'p1', name: 'Anna', cards: [{ suit: 'piros', value: 'VII' }], isAI: false },
+        { id: 'p2', name: 'Béla', cards: [{ suit: 'tök', value: 'VIII' }], isAI: false },
+        { id: 'p3', name: 'Csilla', cards: [{ suit: 'makk', value: 'IX' }], isAI: false },
+      ],
+      discardPile: [{ suit: 'piros', value: 'VII' }],
+      gameId,
+      currentPlayerIndex: 1,
+      nextCardValue: 'IX',
+      lastMove: {
+        playerId: 'p1',
+        declaredValue: 'VIII',
+        cards: [{ suit: 'piros', value: 'VII' }],
+        count: 1,
+        timestamp: now,
+      },
+      moveCount: 2,
+      localTurnLockedAt: now,
+      localChallengeResponderIds: ['p3', 'p2'],
+      localChallengeResponseIndex: 0,
+      gameFinished: false,
+    };
+    TestBed.inject(GameStateStorageService).save(state);
+    const fixture = TestBed.createComponent(GameComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.turnPinInput = '2222';
+    await component.respondToLocalChallenge(true);
+    expect(component.turnPinError).toContain('nem megfelelő');
+    expect(component.gameState.revealDeadline).toBeUndefined();
+
+    component.turnPinInput = '3333';
+    await component.respondToLocalChallenge(true);
+    expect(component.gameState.pendingChallengerId).toBe('p3');
+    expect(component.gameState.revealDeadline).toBeDefined();
+    expect(component.gameState.localChallengeResponderIds).toBeUndefined();
+
+    fixture.destroy();
+  });
+
+  it('confirms a local final-card win only after all other players choose to continue', async () => {
+    const gameId = 'local-final-card-responses';
+    await TestBed.inject(LocalPlayerPinService).savePins(gameId, {
+      p1: '1111',
+      p2: '2222',
+      p3: '3333',
+    });
+    const now = Date.now();
+    const state: GameState = {
+      players: [
+        { id: 'p1', name: 'Anna', cards: [], isAI: false },
+        { id: 'p2', name: 'Béla', cards: [{ suit: 'tök', value: 'VIII' }], isAI: false },
+        { id: 'p3', name: 'Csilla', cards: [{ suit: 'makk', value: 'IX' }], isAI: false },
+      ],
+      discardPile: [{ suit: 'piros', value: 'VII' }],
+      gameId,
+      currentPlayerIndex: 1,
+      nextCardValue: 'VIII',
+      lastMove: {
+        playerId: 'p1',
+        declaredValue: 'VII',
+        cards: [{ suit: 'piros', value: 'VII' }],
+        count: 1,
+        timestamp: now,
+      },
+      moveCount: 2,
+      pendingWinnerId: 'p1',
+      localTurnLockedAt: now,
+      localChallengeResponderIds: ['p3', 'p2'],
+      localChallengeResponseIndex: 0,
+      gameFinished: false,
+    };
+    TestBed.inject(GameStateStorageService).save(state);
+    const fixture = TestBed.createComponent(GameComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+
+    component.turnPinInput = '3333';
+    await component.respondToLocalChallenge(false);
+    component.turnPinInput = '2222';
+    await component.respondToLocalChallenge(false);
+
+    expect(component.gameState.gameFinished).toBeTrue();
+    expect(component.gameState.winnerId).toBe('p1');
 
     fixture.destroy();
   });
@@ -523,6 +806,7 @@ describe('GameComponent', () => {
 
     const fixture = TestBed.createComponent(GameComponent);
     fixture.detectChanges();
+    const component = fixture.componentInstance;
     flushMicrotasks();
 
     expect(userServiceMock.recordGameResult).toHaveBeenCalledWith(
@@ -530,6 +814,9 @@ describe('GameComponent', () => {
       'local-game-result',
       'win',
       'human'
+    );
+    expect(component.rewardMessage).toContain(
+      '15 érme és 15 pont'
     );
 
     fixture.destroy();
@@ -759,7 +1046,7 @@ describe('GameComponent', () => {
     tick(1_000);
   }));
 
-  it('lets a random AI challenge a human final-card move after five seconds', fakeAsync(() => {
+  it('lets a random AI challenge a human final-card move after three seconds', fakeAsync(() => {
     const now = Date.now();
     const finalCard = { suit: 'piros', value: 'VII' };
     const state: GameState = {
@@ -791,8 +1078,8 @@ describe('GameComponent', () => {
         timestamp: now,
       },
       pendingWinnerId: 'human',
-      challengeDeadline: now + 10_000,
-      aiFinalChallengeDeadline: now + 5_000,
+      challengeDeadline: now + 5_000,
+      aiFinalChallengeDeadline: now + 3_000,
       gameFinished: false,
     };
     TestBed.inject(GameStateStorageService).save(state);
@@ -801,7 +1088,11 @@ describe('GameComponent', () => {
     const fixture = TestBed.createComponent(GameComponent);
     fixture.detectChanges();
 
-    tick(4_999);
+    expect(fixture.nativeElement.querySelector(
+      '.final-challenge-countdown'
+    )?.textContent).toContain('Kihívási idő: 5 másodperc');
+
+    tick(2_999);
     expect(fixture.componentInstance.gameState.revealDeadline).toBeUndefined();
 
     tick(1);
@@ -812,7 +1103,7 @@ describe('GameComponent', () => {
     tick(3_000);
   }));
 
-  it('lets another AI challenge an AI final-card move after five seconds', fakeAsync(() => {
+  it('lets another AI challenge an AI final-card move after three seconds', fakeAsync(() => {
     const now = Date.now();
     const finalCard = { suit: 'piros', value: 'VII' };
     const state: GameState = {
@@ -847,8 +1138,10 @@ describe('GameComponent', () => {
     expect(gameService.playMove('ai-1', [finalCard], 'VII', state)).toBeTrue();
     expect(state.pendingWinnerId).toBe('ai-1');
     expect(state.players[1].cards).toEqual([]);
-    expect(state.aiFinalChallengeDeadline).toBeGreaterThanOrEqual(now + 5_000);
-    expect(state.aiFinalChallengeDeadline).toBeLessThanOrEqual(now + 5_001);
+    expect(state.challengeDeadline).toBeGreaterThanOrEqual(now + 5_000);
+    expect(state.challengeDeadline).toBeLessThanOrEqual(now + 5_001);
+    expect(state.aiFinalChallengeDeadline).toBeGreaterThanOrEqual(now + 3_000);
+    expect(state.aiFinalChallengeDeadline).toBeLessThanOrEqual(now + 3_001);
 
     TestBed.inject(GameStateStorageService).save(state);
     spyOn(Math, 'random').and.returnValue(0);
@@ -856,7 +1149,7 @@ describe('GameComponent', () => {
     const fixture = TestBed.createComponent(GameComponent);
     fixture.detectChanges();
 
-    tick(4_999);
+    tick(2_999);
     expect(fixture.componentInstance.gameState.revealDeadline).toBeUndefined();
 
     tick(1);

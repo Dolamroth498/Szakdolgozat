@@ -59,9 +59,20 @@ export class GameService {
     return shuffled;
   }
 
-  dealCards(players: Player[], deck: Card[]): GameState {
+  dealCards(
+    players: Player[],
+    deck: Card[],
+    firstPlayerIndex = 0
+  ): GameState {
     if (players.length === 0) {
       throw new RangeError('A játékhoz legalább egy játékos szükséges.');
+    }
+    if (
+      !Number.isInteger(firstPlayerIndex) ||
+      firstPlayerIndex < 0 ||
+      firstPlayerIndex >= players.length
+    ) {
+      throw new RangeError('Az első osztást fogadó játékos indexe érvénytelen.');
     }
 
     const dealtPlayers = players.map(player => ({
@@ -70,7 +81,9 @@ export class GameService {
     }));
 
     deck.forEach((card, index) => {
-      dealtPlayers[index % dealtPlayers.length].cards.push(card);
+      const playerIndex =
+        (firstPlayerIndex + index) % dealtPlayers.length;
+      dealtPlayers[playerIndex].cards.push(card);
     });
 
     const startedAt = Date.now();
@@ -82,7 +95,7 @@ export class GameService {
       gameDeadline: startedAt + 15 * 60 * 1000,
       aiKnownDiscards: [],
       aiBeliefs: createAiBeliefs(dealtPlayers, deck),
-      currentPlayerIndex: 0,
+      currentPlayerIndex: firstPlayerIndex,
       nextCardValue: CARD_VALUES[0],
       roundsStarted: 1,
       successfulBluffCount: 0,
@@ -168,8 +181,8 @@ export class GameService {
 
     if (player.cards.length === 0) {
       gameState.pendingWinnerId = player.id;
-      gameState.challengeDeadline = Date.now() + 10_000;
-      gameState.aiFinalChallengeDeadline = Date.now() + 5_000;
+      gameState.challengeDeadline = Date.now() + 5_000;
+      gameState.aiFinalChallengeDeadline = Date.now() + 3_000;
       this.nextTurn(gameState);
       return true;
     }

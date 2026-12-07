@@ -67,6 +67,54 @@ describe('GameService', () => {
     expect(state.roundsStarted).toBe(1);
   });
 
+  it('starts dealing with the player after the dealer', () => {
+    const deck = service.generateDeck();
+    const players = [
+      createPlayer('1'),
+      createPlayer('2'),
+      createPlayer('3'),
+    ];
+
+    const state = service.dealCards(players, deck, 1);
+
+    expect(state.currentPlayerIndex).toBe(1);
+    expect(state.players.map(player => player.cards.length)).toEqual([10, 11, 11]);
+    expect(state.players[1].cards[0]).toEqual(deck[0]);
+    expect(state.players[2].cards[0]).toEqual(deck[1]);
+    expect(state.players[0].cards[0]).toEqual(deck[2]);
+    expect(
+      state.players.flatMap(player => player.cards)
+        .map(card => `${card.suit}-${card.value}`)
+        .sort()
+    ).toEqual(
+      deck.map(card => `${card.suit}-${card.value}`).sort()
+    );
+  });
+
+  it('deals four-player games evenly regardless of which player receives first', () => {
+    const deck = service.generateDeck();
+    const players = [
+      createPlayer('1'),
+      createPlayer('2'),
+      createPlayer('3'),
+      createPlayer('4'),
+    ];
+
+    const state = service.dealCards(players, deck, 3);
+
+    expect(state.currentPlayerIndex).toBe(3);
+    expect(state.players.map(player => player.cards.length)).toEqual([8, 8, 8, 8]);
+    expect(state.players[3].cards[0]).toEqual(deck[0]);
+  });
+
+  it('rejects an invalid first recipient index', () => {
+    expect(() => service.dealCards(
+      [createPlayer('1'), createPlayer('2')],
+      service.generateDeck(),
+      2
+    )).toThrowError(RangeError);
+  });
+
   it('rejects dealing when there are no players', () => {
     expect(() => service.dealCards([], service.generateDeck())).toThrowError(
       RangeError
@@ -285,14 +333,16 @@ describe('GameService', () => {
   it('ends the game when a player plays their last card', () => {
     const lastCard: Card = { suit: 'piros', value: 'VII' };
     const state = createState([lastCard]);
+    const now = Date.now();
 
     expect(service.playMove('1', [lastCard], 'VII', state)).toBeTrue();
     expect(state.gameFinished).toBeFalse();
     expect(state.pendingWinnerId).toBe('1');
-    expect(state.challengeDeadline).toBeGreaterThan(Date.now());
-    expect(state.aiFinalChallengeDeadline).toBeGreaterThan(Date.now());
+    expect(state.challengeDeadline).toBeGreaterThanOrEqual(now + 4_999);
+    expect(state.challengeDeadline).toBeLessThanOrEqual(now + 5_000);
+    expect(state.aiFinalChallengeDeadline).toBeGreaterThanOrEqual(now + 2_999);
     expect(state.aiFinalChallengeDeadline).toBeLessThanOrEqual(
-      Date.now() + 5_000
+      Date.now() + 3_000
     );
   });
 

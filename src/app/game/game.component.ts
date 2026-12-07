@@ -164,7 +164,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
         } else if (!this.showGameSetup) {
           this.startGameTimer();
           this.startPendingWinTimer();
-          this.scheduleAiTurn();
+          this.scheduleAiResponse();
           if (this.gameState.gameFinished) {
             void this.processCompletedGame();
           }
@@ -314,7 +314,9 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     return this.isLocalTurnLocked &&
       !this.showGameSetup &&
       !this.gameState.gamePaused &&
-      !this.gameState.gameFinished;
+      !this.gameState.gameFinished &&
+      this.gameState.revealDeadline === undefined &&
+      !this.challengeResultMessage;
   }
 
   get isLocalTurnLocked(): boolean {
@@ -323,11 +325,37 @@ export class GameComponent implements OnDestroy, GameExitGuard {
   }
 
   get currentTurnHasPin(): boolean {
+    const playerId = this.localChallengeResponder?.id ?? this.currentPlayer.id;
     return !!this.gameState?.gameId &&
       this.localPlayerPinService.hasPin(
         this.gameState.gameId,
-        this.currentPlayer.id
+        playerId
       );
+  }
+
+  get localChallengeResponder() {
+    if (!this.isLocalChallengeResponsePending) {
+      return undefined;
+    }
+
+    const responderId = this.gameState.localChallengeResponderIds![
+      this.gameState.localChallengeResponseIndex!
+    ];
+    return this.gameState.players.find(player => player.id === responderId);
+  }
+
+  get lastMovePlayerName(): string {
+    return this.gameState.players.find(
+      player => player.id === this.gameState.lastMove?.playerId
+    )?.name ?? '';
+  }
+
+  get isLocalChallengeResponsePending(): boolean {
+    return this.isLocalHumanGame &&
+      !!this.gameState.localChallengeResponderIds?.length &&
+      this.gameState.localChallengeResponseIndex !== undefined &&
+      this.gameState.localChallengeResponseIndex <
+        this.gameState.localChallengeResponderIds.length;
   }
 
   get showChallengeRevealDialog(): boolean {
@@ -335,7 +363,8 @@ export class GameComponent implements OnDestroy, GameExitGuard {
       !this.showGameSetup &&
       !this.gameState.gamePaused &&
       !this.gameState.gameFinished &&
-      this.gameState.revealDeadline !== undefined;
+      this.gameState.revealDeadline !== undefined &&
+      (!this.isLocalTurnLocked || this.isLocalHumanGame);
   }
 
   toggleCard(card: Card): void {
@@ -399,21 +428,33 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     this.lockCurrentLocalTurn();
     this.challengeResultMessage = '';
     this.persistGameState();
+    if (this.isLocalHumanGame) {
+      this.beginLocalChallengeResponses();
+      return;
+    }
     this.startPendingWinTimer();
-    this.scheduleAiTurn();
+    this.scheduleAiResponse();
   }
 
-  callSvindli(accuserId: string): void {
+  callSvindli(accuserId: string, localResponseAuthorized = false): void {
     if (
       this.gameState.gamePaused ||
       this.gameState.gameFinished ||
-      (this.isLocalHumanGame && this.unlockedPlayerId !== this.currentPlayer.id)
+      (this.isLocalHumanGame &&
+        this.unlockedPlayerId !== this.currentPlayer.id &&
+        !localResponseAuthorized)
     ) {
       return;
     }
 
     this.clearAiTimer();
     this.challengeResultMessage = '';
+    if (localResponseAuthorized) {
+      this.gameState.localChallengeResponderIds = undefined;
+      this.gameState.localChallengeResponseIndex = undefined;
+      this.turnPinInput = '';
+      this.turnPinError = '';
+    }
 
     if (
       this.gameState.pendingWinnerId &&
@@ -444,16 +485,87 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     this.startPendingWinTimer();
   }
 
+  async respondToLocalChallenge(challenge: boolean): Promise<void> {
+    const responder = this.localChallengeResponder;
+    const gameId = this.gameState.gameId;
+    if (!responder || !gameId || !/^\d{4}$/.test(this.turnPinInput)) {
+      this.turnPinError = 'A PIN pontosan 4 számjegyből álljon.';
+      return;
+    }
+
+    try {
+      if (!this.currentTurnHasPin) {
+        await this.localPlayerPinService.setPin(
+          gameId,
+          responder.id,
+          this.turnPinInput
+        );
+      } else if (!await this.localPlayerPinService.verifyPin(
+        gameId,
+        responder.id,
+        this.turnPinInput
+      )) {
+        this.turnPinError = 'A PIN nem megfelelő. Próbáld újra.';
+        this.turnPinInput = '';
+        return;
+      }
+
+      this.turnPinInput = '';
+      this.turnPinError = '';
+      if (challenge) {
+        this.callSvindli(responder.id, true);
+        return;
+      }
+
+      const nextResponseIndex =
+        this.gameState.localChallengeResponseIndex! + 1;
+      if (
+        nextResponseIndex <
+        this.gameState.localChallengeResponderIds!.length
+      ) {
+        this.gameState.localChallengeResponseIndex = nextResponseIndex;
+        this.persistGameState();
+        return;
+      }
+
+      this.gameState.localChallengeResponderIds = undefined;
+      this.gameState.localChallengeResponseIndex = undefined;
+      const lockedDuration = this.gameState.localTurnLockedAt === undefined
+        ? 0
+        : Date.now() - this.gameState.localTurnLockedAt;
+      this.shiftGameDeadlines(lockedDuration);
+      this.gameState.localTurnLockedAt = undefined;
+      this.unlockedPlayerId = this.currentPlayer.id;
+      if (this.gameState.pendingWinnerId) {
+        this.gameState.challengeDeadline = Date.now();
+        this.finishPendingWin();
+      } else {
+        this.persistGameState();
+        this.startGameTimer();
+      }
+    } catch (error) {
+      console.error('Nem sikerült ellenőrizni a kihívási választ.', error);
+      this.turnPinError =
+        'A PIN ellenőrzése nem sikerült. Ellenőrizd a böngésző tárhelyét.';
+    }
+  }
+
   dismissChallengeResult(): void {
     if (this.challengeResultShownAt !== undefined) {
-      this.shiftGameDeadlines(Math.max(0, Date.now() - this.challengeResultShownAt));
+      if (!this.isLocalHumanGame) {
+        this.shiftGameDeadlines(
+          Math.max(0, Date.now() - this.challengeResultShownAt)
+        );
+      }
       this.challengeResultShownAt = undefined;
       this.persistGameState();
     }
     this.challengeResultMessage = '';
-    this.startGameTimer();
-    this.startPendingWinTimer();
-    this.scheduleAiTurn();
+    if (!this.isLocalHumanGame) {
+      this.startGameTimer();
+      this.startPendingWinTimer();
+      this.scheduleAiResponse();
+    }
   }
 
 
@@ -548,7 +660,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
       this.startGameTimer();
       this.startPendingWinTimer();
     }
-    this.scheduleAiTurn();
+    this.scheduleAiResponse();
   }
 
   canLeaveGame(): boolean {
@@ -569,7 +681,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     if (!this.gameState.gamePaused) {
       this.startGameTimer();
       this.startPendingWinTimer();
-      this.scheduleAiTurn();
+      this.scheduleAiResponse();
     }
   }
 
@@ -631,7 +743,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     this.clearAiTimer();
     this.persistGameState();
     this.startGameTimer();
-    this.scheduleAiTurn();
+    this.scheduleAiResponse();
   }
 
   ngOnDestroy(): void {
@@ -810,13 +922,17 @@ export class GameComponent implements OnDestroy, GameExitGuard {
       this.gameService.generateDeck()
     );
 
-    const gameState = this.gameService.dealCards(players, deck);
+    const dealerIndex = Math.floor(Math.random() * players.length);
+    const firstPlayerIndex = (dealerIndex + 1) % players.length;
+    const gameState = this.gameService.dealCards(
+      players,
+      deck,
+      firstPlayerIndex
+    );
+    gameState.dealerPlayerId = players[dealerIndex].id;
     if (mode === 'computer') {
       gameState.aiDifficulty = this.aiDifficulty;
     }
-    gameState.currentPlayerIndex = Math.floor(
-      Math.random() * gameState.players.length
-    );
     return gameState;
   }
 
@@ -833,7 +949,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     this.clearAiTimer();
     this.persistGameState();
     this.startGameTimer();
-    this.scheduleAiTurn();
+    this.scheduleAiResponse();
   }
 
   private lockCurrentLocalTurn(): void {
@@ -849,6 +965,37 @@ export class GameComponent implements OnDestroy, GameExitGuard {
         this.persistGameState();
       }
     }
+  }
+
+  private beginLocalChallengeResponses(): void {
+    const lastMovePlayerIndex = this.gameState.players.findIndex(
+      player => player.id === this.gameState.lastMove?.playerId
+    );
+    if (
+      lastMovePlayerIndex < 0 ||
+      (this.gameState.moveCount ?? 0) <= 1
+    ) {
+      this.gameState.localChallengeResponderIds = undefined;
+      this.gameState.localChallengeResponseIndex = undefined;
+      this.persistGameState();
+      return;
+    }
+
+    this.gameState.localChallengeResponderIds = Array.from(
+      { length: this.gameState.players.length - 1 },
+      (_, index) => {
+        const playerIndex =
+          (lastMovePlayerIndex - index - 1 + this.gameState.players.length) %
+          this.gameState.players.length;
+        return this.gameState.players[playerIndex].id;
+      }
+    );
+    this.gameState.localChallengeResponseIndex = 0;
+    if (this.gameState.pendingWinnerId) {
+      this.gameState.challengeDeadline = undefined;
+      this.gameState.aiFinalChallengeDeadline = undefined;
+    }
+    this.persistGameState();
   }
 
   private shiftGameDeadlines(duration: number): void {
@@ -974,8 +1121,10 @@ export class GameComponent implements OnDestroy, GameExitGuard {
       );
       this.gameState.rewardProcessed = true;
       this.rewardMessage = recorded
-        ? mode === 'computer' && outcome === 'win'
-          ? 'A győzelemért 15 érme került a profilodra.'
+        ? outcome === 'win'
+          ? mode === 'human'
+            ? 'A helyi győzelemért 15 érme és 15 pont került a profilodra.'
+            : 'A győzelemért 15 érme került a profilodra.'
           : `A játék eredménye (${this.outcomeLabel(outcome)}) rögzítve lett a profilodon.`
         : 'A játék eredménye már korábban rögzítve lett.';
       this.persistGameState();
@@ -1036,7 +1185,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
       !this.isBrowser ||
       this.gameState.gamePaused ||
       !!this.challengeResultMessage ||
-      this.isLocalTurnLocked
+      (this.isLocalTurnLocked && this.gameState.revealDeadline === undefined)
     ) {
       this.updateChallengeCountdown();
       return;
@@ -1089,7 +1238,9 @@ export class GameComponent implements OnDestroy, GameExitGuard {
 
     const revealStartedAt = this.gameState.challengeRevealStartedAt;
     if (revealStartedAt !== undefined) {
-      this.shiftGameDeadlines(Math.max(0, Date.now() - revealStartedAt));
+      if (!this.isLocalHumanGame) {
+        this.shiftGameDeadlines(Math.max(0, Date.now() - revealStartedAt));
+      }
       this.gameState.challengeRevealStartedAt = undefined;
     }
     this.clearChallengeTimer();
@@ -1105,14 +1256,19 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     this.challengeResultShownAt = this.gameState.gameFinished
       ? undefined
       : Date.now();
+    if (this.isLocalHumanGame && !this.gameState.gameFinished) {
+      this.lockCurrentLocalTurn();
+    }
     this.persistGameState();
-    if (this.gameState.gameFinished) {
+    if (this.gameState.gameFinished || this.isLocalHumanGame) {
       this.clearGameTimer();
-      void this.processCompletedGame();
+      if (this.gameState.gameFinished) {
+        void this.processCompletedGame();
+      }
     } else {
       this.startGameTimer();
     }
-    this.scheduleAiTurn();
+    this.scheduleAiResponse();
   }
 
   private finishPendingWin(): void {
@@ -1133,7 +1289,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     this.challengeSecondsRemaining = 0;
   }
 
-  private scheduleAiTurn(): void {
+  private scheduleAiResponse(): void {
     this.clearAiTimer();
     if (
       !this.isBrowser ||
@@ -1141,16 +1297,15 @@ export class GameComponent implements OnDestroy, GameExitGuard {
       this.gameState.gamePaused ||
       !!this.challengeResultMessage ||
       this.gameState.pendingWinnerId !== undefined ||
-      this.gameState.revealDeadline !== undefined ||
-      !this.currentPlayer.isAI
+      this.gameState.revealDeadline !== undefined
     ) {
       return;
     }
 
-    this.aiTimer = setTimeout(() => this.runAiTurn(), 3_000);
+    this.aiTimer = setTimeout(() => this.runAiResponse(), 3_000);
   }
 
-  private runAiTurn(): void {
+  private runAiResponse(): void {
     this.aiTimer = undefined;
 
     if (
@@ -1158,22 +1313,30 @@ export class GameComponent implements OnDestroy, GameExitGuard {
       this.gameState.gamePaused ||
       !!this.challengeResultMessage ||
       this.gameState.pendingWinnerId !== undefined ||
-      this.gameState.revealDeadline !== undefined ||
-      !this.currentPlayer.isAI
+      this.gameState.revealDeadline !== undefined
     ) {
       return;
     }
 
+    const lastMove = this.gameState.lastMove;
+    const aiChallenger = lastMove
+      ? this.gameState.players.find(player =>
+          player.isAI &&
+          player.id !== lastMove.playerId &&
+          this.aiService.shouldCallSvindli(
+            player,
+            this.gameState,
+            this.gameState.aiDifficulty ?? 'medium'
+          )
+        )
+      : undefined;
+    if (aiChallenger) {
+      this.callSvindli(aiChallenger.id);
+      return;
+    }
+
     const aiPlayer = this.currentPlayer;
-    if (
-      this.gameState.lastMove &&
-      this.aiService.shouldCallSvindli(
-        aiPlayer,
-        this.gameState,
-        this.gameState.aiDifficulty ?? 'medium'
-      )
-    ) {
-      this.callSvindli(aiPlayer.id);
+    if (!aiPlayer.isAI) {
       return;
     }
 
@@ -1200,7 +1363,7 @@ export class GameComponent implements OnDestroy, GameExitGuard {
 
     this.persistGameState();
     this.startPendingWinTimer();
-    this.scheduleAiTurn();
+    this.scheduleAiResponse();
   }
 
   private clearAiTimer(): void {

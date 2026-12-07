@@ -4,7 +4,7 @@ import { Player } from './game.player.model';
 import { GameService } from './game.service';
 
 interface DifficultyResult {
-  difficulty: AiDifficulty;
+  difficulty: AiDifficulty | 'mixed';
   games: number;
   moves: number;
   bluffs: number;
@@ -17,9 +17,22 @@ interface DifficultyResult {
   successfulBluffRate: number;
   successfulChallengeRate: number;
   winRate: number;
+  playerResults?: Record<AiDifficulty, PlayerDifficultyResult>;
+}
+
+interface PlayerDifficultyResult {
+  games: number;
+  moves: number;
+  bluffs: number;
+  successfulBluffs: number;
+  challenges: number;
+  successfulChallenges: number;
+  wins: number;
+  draws: number;
 }
 
 const SIMULATED_GAMES_PER_DIFFICULTY = 100;
+const SIMULATED_MIXED_GAMES = 100;
 const MAX_TURNS_PER_GAME = 10_000;
 
 describe('AI difficulty simulation', () => {
@@ -57,10 +70,46 @@ describe('AI difficulty simulation', () => {
       expect(result.wins + result.draws).toBe(result.games);
     }
   });
+
+  it('runs seeded matches with one AI at each difficulty', () => {
+    let simulatedNow = 1_800_000_000_000;
+    spyOn(Date, 'now').and.callFake(() => simulatedNow);
+    const random = spyOn(Math, 'random');
+    const result = simulateDifficulty(
+      'mixed',
+      SIMULATED_MIXED_GAMES,
+      new GameService(),
+      new AiService(),
+      random,
+      value => simulatedNow = value
+    );
+
+    console.log('AI-MIXED-SIMULATION', JSON.stringify(result));
+
+    expect(result.difficulty).toBe('mixed');
+    expect(result.games).toBe(SIMULATED_MIXED_GAMES);
+    expect(result.playerResults).toBeDefined();
+    for (const difficulty of ['easy', 'medium', 'hard'] as const) {
+      const playerResult = result.playerResults![difficulty];
+      expect(playerResult.games).toBe(SIMULATED_MIXED_GAMES);
+      expect(playerResult.moves).toBeGreaterThan(0);
+      expect(playerResult.challenges).toBeGreaterThan(0);
+      expect(playerResult.successfulBluffs)
+        .toBeLessThanOrEqual(playerResult.bluffs);
+      expect(playerResult.successfulChallenges)
+        .toBeLessThanOrEqual(playerResult.challenges);
+    }
+    expect(
+      Object.values(result.playerResults!).reduce(
+        (total, playerResult) => total + playerResult.successfulBluffs,
+        0
+      )
+    ).toBe(result.successfulBluffs);
+  });
 });
 
 function simulateDifficulty(
-  difficulty: AiDifficulty,
+  difficulty: AiDifficulty | 'mixed',
   gameCount: number,
   gameService: GameService,
   aiService: AiService,
@@ -75,6 +124,11 @@ function simulateDifficulty(
     successfulChallenges: 0,
     wins: 0,
     draws: 0,
+  };
+  const playerResults: Record<AiDifficulty, PlayerDifficultyResult> = {
+    easy: createPlayerDifficultyResult(),
+    medium: createPlayerDifficultyResult(),
+    hard: createPlayerDifficultyResult(),
   };
 
   for (let gameIndex = 0; gameIndex < gameCount; gameIndex++) {
@@ -93,9 +147,16 @@ function simulateDifficulty(
       cards: [],
       isAI: true,
     }));
+    const playerDifficulties = getPlayerDifficulties(difficulty);
+    const playerDifficultyById = new Map(
+      players.map((player, index) => [player.id, playerDifficulties[index]])
+    );
     const deck = gameService.shuffleDeck(gameService.generateDeck());
-    const state = gameService.dealCards(players, deck);
-    state.aiDifficulty = difficulty;
+    const dealerIndex = Math.floor(Math.random() * players.length);
+    const firstPlayerIndex = (dealerIndex + 1) % players.length;
+    const state = gameService.dealCards(players, deck, firstPlayerIndex);
+    state.dealerPlayerId = players[dealerIndex].id;
+    state.aiDifficulty = difficulty === 'mixed' ? 'medium' : difficulty;
 
     let turnCount = 0;
     while (!state.gameFinished && turnCount < MAX_TURNS_PER_GAME) {
@@ -105,21 +166,39 @@ function simulateDifficulty(
         const automaticChallengeDeadline = state.aiFinalChallengeDeadline;
         if (automaticChallengeDeadline !== undefined) {
           advanceTo(automaticChallengeDeadline);
-          if (finishByTime(state, gameService, gameNow, totals)) {
+          if (finishByTime(
+            state,
+            gameService,
+            gameNow,
+            totals,
+            playerResults,
+            playerDifficultyById
+          )) {
             continue;
           }
           const challenger = aiService.chooseRandomChallenger(
             state.players,
             state.pendingWinnerId
           );
-          if (challenger && beginAndResolveChallenge(
-            challenger.id,
-            state,
-            gameService,
-            advanceTo,
-            totals
-          )) {
-            continue;
+          if (challenger) {
+            const challengerDifficulty = playerDifficultyById.get(challenger.id)!;
+            const previousSuccessfulChallenges = totals.successfulChallenges;
+            const resolved = beginAndResolveChallenge(
+              challenger.id,
+              state,
+              gameService,
+              advanceTo,
+              totals,
+              playerResults,
+              playerDifficultyById
+            );
+            if (resolved) {
+              recordChallenge(
+                playerResults[challengerDifficulty],
+                totals.successfulChallenges > previousSuccessfulChallenges
+              );
+              continue;
+            }
           }
         }
 
@@ -127,38 +206,70 @@ function simulateDifficulty(
           throw new Error('Final-card move is missing its challenge deadline.');
         }
         advanceTo(state.challengeDeadline);
-        if (finishByTime(state, gameService, gameNow, totals)) {
+        if (finishByTime(
+          state,
+          gameService,
+          gameNow,
+          totals,
+          playerResults,
+          playerDifficultyById
+        )) {
           continue;
         }
+        const successfulBluffCount = state.successfulBluffCount ?? 0;
+        const pendingWinnerId = state.pendingWinnerId;
         gameService.finishPendingWin(state);
+        recordNewSuccessfulBluff(
+          state,
+          successfulBluffCount,
+          pendingWinnerId,
+          playerResults,
+          playerDifficultyById
+        );
         continue;
       }
 
       advanceTo(gameNow + 3_000);
-      if (finishByTime(state, gameService, gameNow, totals)) {
+      if (finishByTime(
+        state,
+        gameService,
+        gameNow,
+        totals,
+        playerResults,
+        playerDifficultyById
+      )) {
         continue;
       }
 
       const currentPlayer = state.players[state.currentPlayerIndex];
+      const currentDifficulty = playerDifficultyById.get(currentPlayer.id)!;
       if (
         state.lastMove &&
         aiService.shouldCallSvindli(
           currentPlayer,
           state,
-          state.aiDifficulty
+          currentDifficulty
         )
       ) {
+        const previousSuccessfulChallenges = totals.successfulChallenges;
         if (beginAndResolveChallenge(
           currentPlayer.id,
           state,
           gameService,
           advanceTo,
-          totals
+          totals,
+          playerResults,
+          playerDifficultyById
         )) {
+          recordChallenge(
+            playerResults[currentDifficulty],
+            totals.successfulChallenges > previousSuccessfulChallenges
+          );
           continue;
         }
       }
 
+      state.aiDifficulty = currentDifficulty;
       const card = aiService.chooseCard(
         currentPlayer,
         state.nextCardValue,
@@ -167,9 +278,14 @@ function simulateDifficulty(
       if (!card) {
         throw new Error(`Player ${currentPlayer.id} has no card to play.`);
       }
+      const currentPlayerResults = playerResults[currentDifficulty];
+      currentPlayerResults.moves++;
       if (card.value !== state.nextCardValue) {
         totals.bluffs++;
+        currentPlayerResults.bluffs++;
       }
+      const previousMovePlayerId = state.lastMove?.playerId;
+      const successfulBluffCount = state.successfulBluffCount ?? 0;
       if (!gameService.playMove(
         currentPlayer.id,
         [card],
@@ -178,6 +294,13 @@ function simulateDifficulty(
       )) {
         throw new Error(`AI move rejected for player ${currentPlayer.id}.`);
       }
+      recordNewSuccessfulBluff(
+        state,
+        successfulBluffCount,
+        previousMovePlayerId,
+        playerResults,
+        playerDifficultyById
+      );
       totals.moves++;
     }
 
@@ -193,6 +316,18 @@ function simulateDifficulty(
     } else {
       totals.draws++;
     }
+    for (let index = 0; index < players.length; index++) {
+      const playerDifficulty = playerDifficulties[index];
+      const playerResult = playerResults[playerDifficulty];
+      playerResult.games++;
+      if (state.winnerIds?.length === 1) {
+        if (state.winnerIds[0] === players[index].id) {
+          playerResult.wins++;
+        }
+      } else if (state.isDraw) {
+        playerResult.draws++;
+      }
+    }
   }
 
   return {
@@ -206,7 +341,39 @@ function simulateDifficulty(
       totals.challenges
     ),
     winRate: rate(totals.wins, gameCount),
+    ...(difficulty === 'mixed' ? { playerResults } : {}),
   };
+}
+
+function getPlayerDifficulties(
+  difficulty: AiDifficulty | 'mixed'
+): AiDifficulty[] {
+  return difficulty === 'mixed'
+    ? ['easy', 'medium', 'hard']
+    : [difficulty, difficulty, difficulty];
+}
+
+function createPlayerDifficultyResult(): PlayerDifficultyResult {
+  return {
+    games: 0,
+    moves: 0,
+    bluffs: 0,
+    successfulBluffs: 0,
+    challenges: 0,
+    successfulChallenges: 0,
+    wins: 0,
+    draws: 0,
+  };
+}
+
+function recordChallenge(
+  playerResult: PlayerDifficultyResult,
+  successful: boolean
+): void {
+  playerResult.challenges++;
+  if (successful) {
+    playerResult.successfulChallenges++;
+  }
 }
 
 function beginAndResolveChallenge(
@@ -214,7 +381,9 @@ function beginAndResolveChallenge(
   state: GameState,
   gameService: GameService,
   advanceTo: (value: number) => void,
-  totals: Pick<DifficultyResult, 'challenges' | 'successfulChallenges'>
+  totals: Pick<DifficultyResult, 'challenges' | 'successfulChallenges'>,
+  playerResults: Record<AiDifficulty, PlayerDifficultyResult>,
+  playerDifficultyById: Map<string, AiDifficulty>
 ): boolean {
   const wasBluff = gameService.callSvindli(challengerId, state);
   if (state.revealDeadline === undefined) {
@@ -234,7 +403,18 @@ function beginAndResolveChallenge(
   if (!state.gameFinished && state.gameDeadline !== undefined) {
     state.gameDeadline += revealDuration;
     advanceTo(Date.now() + 5_000);
+    const successfulBluffCount = state.successfulBluffCount ?? 0;
+    const lastMovePlayerId = state.lastMove?.playerId;
     gameService.finishByTime(state);
+    if (
+      (state.successfulBluffCount ?? 0) > successfulBluffCount &&
+      lastMovePlayerId
+    ) {
+      const difficulty = playerDifficultyById.get(lastMovePlayerId);
+      if (difficulty) {
+        playerResults[difficulty].successfulBluffs++;
+      }
+    }
   }
   return true;
 }
@@ -243,8 +423,12 @@ function finishByTime(
   state: GameState,
   gameService: GameService,
   now: number,
-  totals: Pick<DifficultyResult, 'successfulBluffs'>
+  totals: Pick<DifficultyResult, 'successfulBluffs'>,
+  playerResults: Record<AiDifficulty, PlayerDifficultyResult>,
+  playerDifficultyById: Map<string, AiDifficulty>
 ): boolean {
+  const successfulBluffCount = state.successfulBluffCount ?? 0;
+  const lastMovePlayerId = state.lastMove?.playerId;
   const pendingUnchallengedBluff =
     state.pendingWinnerId !== undefined &&
     state.pendingChallengerId === undefined &&
@@ -252,8 +436,40 @@ function finishByTime(
   const finished = gameService.finishByTime(state, now);
   if (finished && pendingUnchallengedBluff) {
     totals.successfulBluffs++;
+    const difficulty = playerDifficultyById.get(state.lastMove!.playerId);
+    if (difficulty) {
+      playerResults[difficulty].successfulBluffs++;
+    }
+  }
+  if ((state.successfulBluffCount ?? 0) > successfulBluffCount && lastMovePlayerId) {
+    const difficulty = playerDifficultyById.get(lastMovePlayerId);
+    if (difficulty) {
+      playerResults[difficulty].successfulBluffs++;
+    }
   }
   return finished;
+}
+
+function recordNewSuccessfulBluff(
+  state: GameState,
+  previousCount: number,
+  playerId: string | undefined,
+  playerResults: Record<AiDifficulty, PlayerDifficultyResult> | undefined,
+  playerDifficultyById: Map<string, AiDifficulty> | undefined
+): void {
+  if (
+    (state.successfulBluffCount ?? 0) <= previousCount ||
+    !playerId ||
+    !playerResults ||
+    !playerDifficultyById
+  ) {
+    return;
+  }
+
+  const difficulty = playerDifficultyById.get(playerId);
+  if (difficulty) {
+    playerResults[difficulty].successfulBluffs++;
+  }
 }
 
 function rate(numerator: number, denominator: number): number {
