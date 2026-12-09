@@ -285,3 +285,45 @@ describe('Firestore user profile rules', () => {
     await assertFails(deleteDoc(doc(db, profilePath('alice'))));
   });
 });
+
+describe('Firestore completed game rules', () => {
+  it('allows the owner to save computer and local human game results', async () => {
+    const db = testEnvironment.authenticatedContext('alice', {
+      email: 'alice@example.com',
+    }).firestore();
+
+    for (const mode of ['computer', 'human']) {
+      await assertSucceeds(setDoc(
+        doc(db, profilePath('alice'), 'completedGames', `${mode}-game`),
+        {
+          outcome: 'win',
+          mode,
+          createdAt: serverTimestamp(),
+        }
+      ));
+    }
+  });
+
+  it('denies unsupported modes and results written under another user ID', async () => {
+    const db = testEnvironment.authenticatedContext('alice', {
+      email: 'alice@example.com',
+    }).firestore();
+    const gameResult = {
+      outcome: 'win',
+      mode: 'online',
+      createdAt: serverTimestamp(),
+    };
+
+    await assertFails(setDoc(
+      doc(db, profilePath('alice'), 'completedGames', 'unsupported-mode'),
+      gameResult
+    ));
+    await assertFails(setDoc(
+      doc(db, profilePath('bob'), 'completedGames', 'other-user'),
+      {
+        ...gameResult,
+        mode: 'human',
+      }
+    ));
+  });
+});

@@ -106,7 +106,7 @@ service cloud.firestore {
         allow create: if isOwner(userId)
           && request.resource.data.keys().hasOnly(['outcome', 'mode', 'createdAt'])
           && request.resource.data.outcome in ['win', 'loss', 'draw']
-          && request.resource.data.mode == 'computer'
+          && request.resource.data.mode in ['computer', 'human']
           && request.resource.data.createdAt == request.time;
         allow update, delete: if false;
       }
