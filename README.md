@@ -62,6 +62,22 @@ ng build
 
 This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
 
+## Firebase Hosting deployment
+
+The production Angular browser build is deployed to Firebase Hosting from
+`dist/svindli/browser`. Build and deploy it to the Firebase project configured
+in `.firebaserc` with:
+
+```bash
+npm run build
+npx firebase deploy --only hosting
+```
+
+You must be signed in to Firebase CLI with an account that has deployment
+permissions for the project. Hosting rewrites client-side routes to
+`index.csr.html`; Firebase Authentication domains and production Firestore
+rules are managed separately.
+
 ## Running unit tests
 
 To execute unit tests with the [Karma](https://karma-runner.github.io) test runner, use the following command:

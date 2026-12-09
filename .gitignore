@@ -3,6 +3,7 @@
 # Compiled output
 /dist
 /release
+/.firebase/
 /tmp
 /out-tsc
 /bazel-out
