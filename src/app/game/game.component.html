@@ -62,7 +62,7 @@
             *ngIf="gameState.lastMove"
             class="last-played-card card-back-pile"
             aria-label="Utolsó lerakott lap">
-            <div class="card-back cardback-back-red" aria-label="Hátlap">H</div>
+            <div class="card-back" [ngClass]="gameCardBackClass" aria-label="Hátlap">H</div>
           </div>
           <div *ngIf="!gameState.lastMove" class="empty-pile" aria-hidden="true">♠</div>
         </div>

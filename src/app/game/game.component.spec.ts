@@ -15,7 +15,7 @@ describe('GameComponent', () => {
   const pinStorageKey = 'svindli-local-player-pins-v1';
   let routeQueryParams: Record<string, string>;
   let userServiceMock: {
-    currentUserSnapshot: { id: string; name: string } | null;
+    currentUserSnapshot: { id: string; name: string; selectedCardBack?: string } | null;
     getCurrentUserIdWhenReady: jasmine.Spy<() => Promise<string | undefined>>;
     recordAiGameResult: jasmine.Spy;
     recordGameResult: jasmine.Spy;
@@ -94,6 +94,11 @@ describe('GameComponent', () => {
       gameFinished: false,
     };
     TestBed.inject(GameStateStorageService).save(state);
+    userServiceMock.currentUserSnapshot = {
+      id: 'test-user',
+      name: 'Teszt játékos',
+      selectedCardBack: 'back-green',
+    };
 
     const fixture = TestBed.createComponent(GameComponent);
     fixture.detectChanges();
@@ -102,7 +107,7 @@ describe('GameComponent', () => {
       '.last-played-card.card-back-pile'
     ) as HTMLElement | null;
     expect(pile).not.toBeNull();
-    expect(pile?.querySelector('.card-back.cardback-back-red')).not.toBeNull();
+    expect(pile?.querySelector('.card-back.cardback-back-green')).not.toBeNull();
 
     fixture.destroy();
     tick(1_000);
