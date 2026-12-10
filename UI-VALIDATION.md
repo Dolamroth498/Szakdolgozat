@@ -49,5 +49,3 @@ felhasználó által látható találatot kontextusban kell ellenőrizni.
 **Nem megfelelő pontok / hibajegyek:**
 
 ________________________________________________________________________
-
-**Ellenőrző aláírása:** __________________________ **Dátum:** ______________
