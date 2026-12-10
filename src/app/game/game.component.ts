@@ -220,16 +220,16 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     }
 
     if (this.gameState.players.length === 3) {
-      return relativeIndex === 1 ? 'player-top-left' : 'player-top-right';
+      return relativeIndex === 1 ? 'player-top-right' : 'player-top-left';
     }
 
     if (relativeIndex === 1) {
-      return 'player-left';
+      return 'player-right';
     }
     if (relativeIndex === 2) {
       return 'player-top';
     }
-    return 'player-right';
+    return 'player-left';
   }
 
   handWidth(cardCount: number): string {

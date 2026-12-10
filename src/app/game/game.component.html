@@ -134,8 +134,10 @@
     <section class="pause-dialog">
       <h2 id="paused-title">A játék meg van állítva</h2>
       <p id="paused-description">Az időmérő és a játéklépések szünetelnek.</p>
-      <button type="button" (click)="toggleGamePause()">Játék folytatása</button>
-      <button type="button" (click)="openGameSetup()">Új játék beállítása</button>
+      <div class="pause-dialog-actions">
+        <button type="button" (click)="toggleGamePause()">Játék folytatása</button>
+        <button type="button" (click)="openGameSetup()">Új játék beállítása</button>
+      </div>
     </section>
   </div>
 

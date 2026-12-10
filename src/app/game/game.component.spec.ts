@@ -930,8 +930,8 @@ describe('GameComponent', () => {
     const component = fixture.componentInstance;
 
     expect(component.playerPosition(1)).toBe('player-bottom');
-    expect(component.playerPosition(0)).toBe('player-top-right');
-    expect(component.playerPosition(2)).toBe('player-top-left');
+    expect(component.playerPosition(2)).toBe('player-top-right');
+    expect(component.playerPosition(0)).toBe('player-top-left');
     expect(fixture.nativeElement.querySelectorAll('.playing-card').length).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('.player-cards').length).toBe(0);
     expect(fixture.nativeElement.querySelectorAll('.card-backs').length).toBe(3);
