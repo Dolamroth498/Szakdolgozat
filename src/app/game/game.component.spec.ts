@@ -107,7 +107,9 @@ describe('GameComponent', () => {
       '.last-played-card.card-back-pile'
     ) as HTMLElement | null;
     expect(pile).not.toBeNull();
-    expect(pile?.querySelector('.card-back.cardback-back-green')).not.toBeNull();
+    const pileBack = pile?.querySelector('.card-back.cardback-back-green') as HTMLElement | null;
+    expect(pileBack).not.toBeNull();
+    expect(pileBack?.style.backgroundPosition).toBe('76.2% 13.2%');
 
     fixture.destroy();
     tick(1_000);

@@ -41,8 +41,8 @@ describe('UserComponent', () => {
     expect(text).toContain('45');
     expect(text).toContain('120');
     expect(text).toContain('3');
-    expect(text).toContain('felt-blue');
-    expect(text).toContain('back-red');
+    expect(text).toContain('Kék posztó');
+    expect(text).toContain('Sötétkék mintás hátlap');
     fixture.destroy();
     TestBed.resetTestingModule();
   });

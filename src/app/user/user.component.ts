@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { UserService } from './user.service';
 import { CommonModule } from '@angular/common';
+import { STORE_ITEMS } from '../store/store.catalog';
 
 @Component({
   selector: 'app-user',
@@ -18,5 +19,9 @@ export class UserComponent {
     this.user$ = this.userService.currentUser$;
     this.loading$ = this.userService.loading$;
     this.error$ = this.userService.error$;
+  }
+
+  getStoreItemName(id: string): string {
+    return STORE_ITEMS.find(item => item.id === id)?.name ?? id;
   }
 }

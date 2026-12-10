@@ -280,6 +280,20 @@ export class GameComponent implements OnDestroy, GameExitGuard {
     return cardBack ? `cardback-${cardBack}` : '';
   }
 
+  get gameCardBackPosition(): string {
+    const cardBack = this.userService.currentUserSnapshot?.selectedCardBack;
+    switch (cardBack) {
+      case 'back-green':
+        return '76.2% 13.2%';
+      case 'back-classic':
+        return '23.9% 86.9%';
+      case 'back-gold':
+        return '76.2% 86.9%';
+      default:
+        return '23.9% 13.2%';
+    }
+  }
+
   get canHumanPlayerChallenge(): boolean {
     const lastMove = this.gameState.lastMove;
     const humanPlayer = this.gameState.players.find(player => !player.isAI);

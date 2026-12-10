@@ -15,12 +15,12 @@
     </p>
     <h3>Háttérképek</h3>
     <ul>
-      <li *ngFor="let background of user.backgrounds">{{ background }}</li>
+      <li *ngFor="let background of user.backgrounds">{{ getStoreItemName(background) }}</li>
       <li *ngIf="user.backgrounds.length === 0">Még nincs feloldott háttérkép.</li>
     </ul>
     <h3>Kártyahátlapok</h3>
     <ul>
-      <li *ngFor="let cardBack of user.cardBacks">{{ cardBack }}</li>
+      <li *ngFor="let cardBack of user.cardBacks">{{ getStoreItemName(cardBack) }}</li>
       <li *ngIf="user.cardBacks.length === 0">Még nincs feloldott kártyahátlap.</li>
     </ul>
   </div>
