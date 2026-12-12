@@ -1,27 +1,91 @@
-  <p *ngIf="loading$ | async">Profil betöltése...</p>
-  <p *ngIf="error$ | async as error" role="alert">{{ error }}</p>
-  <div *ngIf="user$ | async as user">
-    <h2>{{ user.name }} - Profil</h2>
-    <p>Email: {{ user.email }}</p>
-    <h3>Játékos statisztikák</h3>
-    <p>Érme: {{ user.coins }}</p>
-    <p>Pont: {{ user.points }}</p>
-    <p>Győzelem: {{ user.wins }}</p>
-    <p>Döntetlen: {{ user.draws }}</p>
-    <p>Lejátszott parti: {{ user.gamesPlayed }}</p>
-    <p>
-      Győzelmi arány:
-      {{ (user.gamesPlayed === 0 ? 0 : (user.wins / user.gamesPlayed * 100)) | number:'1.0-1' }}%
-    </p>
-    <h3>Háttérképek</h3>
-    <ul>
-      <li *ngFor="let background of user.backgrounds">{{ getStoreItemName(background) }}</li>
-      <li *ngIf="user.backgrounds.length === 0">Még nincs feloldott háttérkép.</li>
-    </ul>
-    <h3>Kártyahátlapok</h3>
-    <ul>
-      <li *ngFor="let cardBack of user.cardBacks">{{ getStoreItemName(cardBack) }}</li>
-      <li *ngIf="user.cardBacks.length === 0">Még nincs feloldott kártyahátlap.</li>
-    </ul>
-  </div>
+<main class="profile">
+  <p *ngIf="loading$ | async" class="profile-state">Profil betöltése...</p>
+  <p *ngIf="error$ | async as error" class="profile-state error" role="alert">{{ error }}</p>
+
+  <ng-container *ngIf="user$ | async as user">
+    <header class="profile-header">
+      <div class="profile-avatar" aria-hidden="true">{{ getInitial(user.name) }}</div>
+      <div class="profile-heading">
+        <p class="profile-eyebrow">Játékos profil</p>
+        <h1>{{ user.name }}</h1>
+        <p class="profile-email">{{ user.email }}</p>
+      </div>
+    </header>
+
+    <section class="stats-grid" aria-label="Játékos statisztikák">
+      <article class="stat-card wallet-card">
+        <span class="stat-label">Érme</span>
+        <strong>{{ user.coins }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Pont</span>
+        <strong>{{ user.points }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Győzelem</span>
+        <strong>{{ user.wins }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Döntetlen</span>
+        <strong>{{ user.draws }}</strong>
+      </article>
+      <article class="stat-card">
+        <span class="stat-label">Lejátszott parti</span>
+        <strong>{{ user.gamesPlayed }}</strong>
+      </article>
+      <article class="stat-card win-rate-card">
+        <span class="stat-label">Győzelmi arány</span>
+        <strong>{{ getWinRate(user.wins, user.gamesPlayed) | number:'1.0-1' }}%</strong>
+      </article>
+    </section>
+
+    <div class="customization-grid">
+      <section class="customization-panel" aria-labelledby="background-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-eyebrow">Felszerelés</p>
+            <h2 id="background-heading">Háttérképek</h2>
+          </div>
+          <span class="item-count">{{ user.backgrounds.length }}</span>
+        </div>
+        <div class="owned-items">
+          <article
+            class="owned-item"
+            *ngFor="let background of user.backgrounds"
+            [class.active]="background === user.selectedBackground">
+            <span class="owned-item-preview background-preview" [ngClass]="getStoreItemPreview(background)"></span>
+            <div>
+              <strong>{{ getStoreItemName(background) }}</strong>
+              <span *ngIf="background === user.selectedBackground" class="active-label">Használatban</span>
+            </div>
+          </article>
+          <p *ngIf="user.backgrounds.length === 0" class="empty-items">Még nincs feloldott háttérkép.</p>
+        </div>
+      </section>
+
+      <section class="customization-panel" aria-labelledby="cardback-heading">
+        <div class="panel-heading">
+          <div>
+            <p class="panel-eyebrow">Felszerelés</p>
+            <h2 id="cardback-heading">Kártyahátlapok</h2>
+          </div>
+          <span class="item-count">{{ user.cardBacks.length }}</span>
+        </div>
+        <div class="owned-items">
+          <article
+            class="owned-item cardback-owned-item"
+            *ngFor="let cardBack of user.cardBacks"
+            [class.active]="cardBack === user.selectedCardBack">
+            <span class="owned-item-preview cardback-preview" [ngClass]="getStoreItemPreview(cardBack)"><span>H</span></span>
+            <div>
+              <strong>{{ getStoreItemName(cardBack) }}</strong>
+              <span *ngIf="cardBack === user.selectedCardBack" class="active-label">Használatban</span>
+            </div>
+          </article>
+          <p *ngIf="user.cardBacks.length === 0" class="empty-items">Még nincs feloldott kártyahátlap.</p>
+        </div>
+      </section>
+    </div>
+  </ng-container>
+</main>
   

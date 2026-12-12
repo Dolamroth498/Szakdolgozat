@@ -1,34 +1,282 @@
-/* user-profile.component.css */
+.profile {
+  width: min(100%, 1000px);
+  margin: 0 auto;
+  padding: 1.5rem;
+  color: #20372a;
+}
 
-h2 {
-    color: #4caf50;
-  }
-  
-  button {
-    margin: 5px;
-    padding: 10px;
-    background-color: #20372a;
-    color: #d5ad50;
-    border: none;
-    cursor: pointer;
-  }
-  
-  button:not(:disabled):hover {
-    outline: 2px solid #d5ad50;
-    outline-offset: 2px;
+.profile-state {
+  max-width: 1000px;
+  margin: 1rem auto;
+  padding: 1rem;
+  border: 1px solid #d7dfd8;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.profile-state.error {
+  border-color: #b44;
+  color: #8b1e1e;
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid #53695a;
+  border-radius: 0.5rem;
+  background: #20372a;
+  color: #f8f5e9;
+}
+
+.profile-avatar {
+  display: grid;
+  width: 4.75rem;
+  height: 4.75rem;
+  flex: 0 0 4.75rem;
+  place-content: center;
+  border: 2px solid #d5ad50;
+  border-radius: 50%;
+  background: #2f503b;
+  color: #d5ad50;
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.profile-heading {
+  min-width: 0;
+}
+
+.profile-heading h1 {
+  margin: 0.15rem 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-eyebrow,
+.panel-eyebrow {
+  margin: 0;
+  color: #d5ad50;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.profile-email {
+  margin: 0;
+  color: #dce8df;
+  overflow-wrap: anywhere;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.stat-card {
+  display: flex;
+  min-height: 92px;
+  padding: 0.9rem;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid #d7dfd8;
+  border-radius: 0.5rem;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(32 55 42 / 8%);
+}
+
+.stat-card strong {
+  color: #20372a;
+  font-size: 1.35rem;
+}
+
+.wallet-card {
+  border-color: #d5ad50;
+  background: #20372a;
+}
+
+.wallet-card strong,
+.wallet-card .stat-label {
+  color: #d5ad50;
+}
+
+.win-rate-card {
+  border-top: 3px solid #d5ad50;
+}
+
+.stat-label {
+  color: #59665d;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.customization-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.customization-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #53695a;
+  border-radius: 0.5rem;
+  background: #20372a;
+  color: #f8f5e9;
+}
+
+.panel-heading {
+  display: flex;
+  min-height: 72px;
+  padding: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #53695a;
+}
+
+.panel-heading h2 {
+  margin: 0.15rem 0 0;
+  font-size: 1.15rem;
+}
+
+.item-count {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  place-content: center;
+  border: 1px solid #d5ad50;
+  border-radius: 50%;
+  color: #d5ad50;
+  font-weight: 800;
+}
+
+.owned-items {
+  display: grid;
+  padding: 0.75rem;
+  gap: 0.65rem;
+}
+
+.owned-item {
+  display: grid;
+  min-width: 0;
+  min-height: 72px;
+  padding: 0.65rem;
+  align-items: center;
+  gap: 0.75rem;
+  grid-template-columns: 64px minmax(0, 1fr);
+  border: 1px solid #53695a;
+  border-radius: 0.4rem;
+  background: #294737;
+}
+
+.owned-item.active {
+  border-color: #d5ad50;
+  box-shadow: inset 3px 0 #d5ad50;
+}
+
+.owned-item strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.owned-item-preview {
+  display: grid;
+  width: 64px;
+  height: 48px;
+  place-content: center;
+  overflow: hidden;
+  border: 1px solid #d7dfd8;
+  border-radius: 0.35rem;
+}
+
+.background-preview.preview-felt-blue {
+  background: radial-gradient(ellipse, #387a8d, #173b4c);
+}
+
+.background-preview.preview-felt-green,
+.background-preview.preview-felt-night {
+  background: radial-gradient(ellipse, #387a8d, #173b4c);
+}
+
+.background-preview.preview-felt-night {
+  background: radial-gradient(ellipse, #2c3942, #121a21);
+}
+
+.background-preview.preview-felt-green {
+  background: radial-gradient(ellipse, #3b8b57, #16472b);
+}
+
+.cardback-preview {
+  height: 64px;
+  background-image: url('/cardbacks/hatlap1.jpg');
+  background-repeat: no-repeat;
+  background-size: 344.8% 247%;
+}
+
+.cardback-preview span {
+  display: none;
+}
+
+.cardback-preview.preview-back-red {
+  background-position: 23.9% 13.2%;
+}
+
+.cardback-preview.preview-back-green {
+  background-position: 76.2% 13.2%;
+}
+
+.cardback-preview.preview-back-classic {
+  background-position: 23.9% 86.9%;
+}
+
+.cardback-preview.preview-back-gold {
+  background-position: 76.2% 86.9%;
+}
+
+.active-label {
+  display: inline-block;
+  margin-top: 0.25rem;
+  color: #d5ad50;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.empty-items {
+  margin: 0.25rem;
+  color: #dce8df;
+}
+
+@media (max-width: 800px) {
+  .stats-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  button:not(:disabled):active {
-    background-color: #d5ad50;
-    color: #20372a;
+  .customization-grid {
+    grid-template-columns: 1fr;
   }
-  
-  ul {
-    list-style-type: none;
-    padding: 0;
+}
+
+@media (max-width: 480px) {
+  .profile {
+    padding: 1rem;
   }
-  
-  li {
-    padding: 5px;
+
+  .profile-header {
+    align-items: flex-start;
   }
+
+  .profile-avatar {
+    width: 3.75rem;
+    height: 3.75rem;
+    flex-basis: 3.75rem;
+    font-size: 1.5rem;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
   

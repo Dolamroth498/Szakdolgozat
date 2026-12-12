@@ -1,15 +1,65 @@
 @use '../../theme' as *;
 
 .auth-container {
-  padding: 20px;
-  text-align: center;
+  display: grid;
+  width: min(100%, 420px);
+  margin: 2.5rem auto;
+  padding: 0 1rem;
+  place-items: center;
+}
 
-  h2 {
-    color: $primary-color;
+.auth-card {
+  width: 100%;
+  padding: 1.5rem;
+  border: 1px solid #53695a;
+  border-radius: 0.5rem;
+  background: #20372a;
+  color: #f8f5e9;
+  text-align: center;
+  box-shadow: 0 0.5rem 1.5rem rgb(32 55 42 / 18%);
+}
+
+.auth-card h2 {
+  margin: 0 0 1.25rem;
+  color: #d5ad50;
+}
+
+.auth-form {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.auth-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #aeb9b0;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #1d2b22;
+}
+
+.auth-form button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+}
+
+.auth-error {
+  width: 100%;
+  margin: 0.75rem 0 0;
+  color: #8b1e1e;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .auth-container {
+    margin: 1.25rem auto;
   }
 
-  .item {
-    @include button-style($button-color);
-    margin: 15px;
+  .auth-card {
+    padding: 1.25rem 1rem;
   }
 }

@@ -24,4 +24,16 @@ export class UserComponent {
   getStoreItemName(id: string): string {
     return STORE_ITEMS.find(item => item.id === id)?.name ?? id;
   }
+
+  getStoreItemPreview(id: string): string {
+    return STORE_ITEMS.find(item => item.id === id)?.previewClass ?? '';
+  }
+
+  getWinRate(wins: number, gamesPlayed: number): number {
+    return gamesPlayed === 0 ? 0 : wins / gamesPlayed * 100;
+  }
+
+  getInitial(name: string): string {
+    return name.trim().charAt(0).toLocaleUpperCase('hu-HU') || 'J';
+  }
 }
