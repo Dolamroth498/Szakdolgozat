@@ -241,33 +241,69 @@ function simulateDifficulty(
         continue;
       }
 
-      const currentPlayer = state.players[state.currentPlayerIndex];
-      const currentDifficulty = playerDifficultyById.get(currentPlayer.id)!;
-      if (
-        state.lastMove &&
-        aiService.shouldCallSvindli(
-          currentPlayer,
-          state,
-          currentDifficulty
-        )
-      ) {
-        const previousSuccessfulChallenges = totals.successfulChallenges;
-        if (beginAndResolveChallenge(
-          currentPlayer.id,
-          state,
-          gameService,
-          advanceTo,
-          totals,
-          playerResults,
-          playerDifficultyById
-        )) {
-          recordChallenge(
-            playerResults[currentDifficulty],
-            totals.successfulChallenges > previousSuccessfulChallenges
-          );
-          continue;
-        }
+      
+const currentPlayer = state.players[state.currentPlayerIndex];
+const currentDifficulty = playerDifficultyById.get(currentPlayer.id)!;
+
+let challengeResolved = false;
+
+if (state.lastMove) {
+  const lastPlayerId = state.lastMove.playerId;
+
+  const lastPlayerIndex = state.players.findIndex(
+    player => player.id === lastPlayerId
+  );
+
+  for (let offset = 1; offset < state.players.length; offset++) {
+    const challengerIndex =
+      (lastPlayerIndex + offset) % state.players.length;
+
+    const challenger = state.players[challengerIndex];
+
+    if (!challenger.isAI) {
+      continue;
+    }
+
+    const challengerDifficulty =
+      playerDifficultyById.get(challenger.id)!;
+
+    if (
+      aiService.shouldCallSvindli(
+        challenger,
+        state,
+        challengerDifficulty
+      )
+    ) {
+      const previousSuccessfulChallenges =
+        totals.successfulChallenges;
+
+      const resolved = beginAndResolveChallenge(
+        challenger.id,
+        state,
+        gameService,
+        advanceTo,
+        totals,
+        playerResults,
+        playerDifficultyById
+      );
+
+      if (resolved) {
+        recordChallenge(
+          playerResults[challengerDifficulty],
+          totals.successfulChallenges > previousSuccessfulChallenges
+        );
+
+        challengeResolved = true;
+        break;
       }
+    }
+  }
+}
+
+if (challengeResolved) {
+  continue;
+}
+
 
       state.aiDifficulty = currentDifficulty;
       const card = aiService.chooseCard(
