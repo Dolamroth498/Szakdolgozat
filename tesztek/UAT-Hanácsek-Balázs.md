@@ -51,9 +51,9 @@ használt e-mail-cím.
 - Sikertelen regisztráció esetén a felület érthető hibát jelez, és nem mutat
   sikeres regisztrációt.
 
-**Tényleges eredmény / megjegyzés:** A regisztráció sikeres volt és egyből a fő oldalra kerültem. A profilban helyes volt a név és az e-mail-cím, az összes érték 0-ról indult. Megpróbáltam regisztrálni újra ugyanazzal az e-mail-címmel, de az alkalmazás kiírta, hogy már használatban van.
+**Tényleges eredmény / megjegyzés:** A regisztráció sikeres volt és egyből a fő oldalra kerültem. A profilban helyes volt az e-mail-cím, az összes érték 0-ról indult, de a név nem az volt, amit megadtam, hanem az, hogy Játékos. Megpróbáltam regisztrálni újra ugyanazzal az e-mail-címmel, de az alkalmazás kiírta, hogy már használatban van.
 
-**Állapot:** Megfelelt
+**Állapot:** Nem felelt meg
 
 ### UAT-02 – Helyi győzelem, jutalom és statisztika
 
@@ -134,7 +134,7 @@ jegyzőkönyvezése már lezárult.
   dobóhalom felvételére kötelezett játékost. A következő játékos a szabályok
   szerint lép tovább.
 
-**Tényleges eredmény / megjegyzés:** Először én VIII-ra tök felsőt raktam, Márti továbbengedte, Dorka pedig kihívta. én felvettem a 2 lapot (10-ről 12-re nőtt a lapjaim száma), utána Dorka jött VIII-sal. Másodszor Dorka VIII-ra makk ászt rakott, én rögtön kihívtam. Dorka visszakapta a lapot, így 10 lapja lett, utána Márti jött VIII-sal. Mindkétszer sikeres volt a kihívás, a lap felfordult és a halom kiürült. Aki lerakta a lapot, nem kapott kérdést, és a kihívás után sem kérdezett meg mást a játék.
+**Tényleges eredmény / megjegyzés:** Először én VIII-ra tök felsőt raktam, Márti továbbengedte, Dorka pedig kihívta. Én felvettem a 2 lapot (10-ről 12-re nőtt a lapjaim száma), utána Dorka jött VIII-sal. Másodszor Dorka VIII-ra makk ászt rakott, én rögtön kihívtam. Dorka visszakapta a lapot, így 10 lapja lett, utána Márti jött VIII-sal. Mindkétszer sikeres volt a kihívás, a lap felfordult és a halom kiürült. Aki lerakta a lapot, nem kapott kérdést, és a kihívás után sem kérdezett meg mást a játék.
 **Állapot:** Megfelelt
 
 ### UAT-04 – Téves „Svindli!” kihívás
@@ -177,7 +177,7 @@ jegyzőkönyvezése már lezárult.
 - Az eredményüzenet egyértelműen jelzi a téves kihívást, a dobóhalom
   felvételére kötelezett játékost és a következő lépést.
 
-**Tényleges eredmény / megjegyzés:** Először Márti VIII-ra tök VIII-ast rakott, Dorka továbbengedte, én kihívtam. én kaptam a lapot (12 helyett 13 lapom lett), utána Dorka jött IX-sel. Másodszor Dorka IX-re piros IX-est rakott, én rögtön kihívtam, és megint én kaptam a lapot (14 lapom lett). Utána Dorka jött X-sel. Mindkétszer téves kihívást írt ki a játék, a lap felfordult és a halom kiürült. A lerakó nem kapott kérdést, és a kihívás után sem kérdezett meg mást a játék. Ezt parti közben néztem meg.
+**Tényleges eredmény / megjegyzés:** Először Márti VIII-ra tök VIII-ast rakott, Dorka továbbengedte, én kihívtam. Én kaptam a lapot (12 helyett 13 lapom lett), utána Dorka jött IX-sel. Másodszor Dorka IX-re szív IX-est rakott, én rögtön kihívtam, és megint én kaptam a lapot (14 lapom lett). Utána Dorka jött X-sel. Mindkétszer téves kihívást írt ki a játék, a lap felfordult és a halom kiürült. A lerakó nem kapott kérdést, és a kihívás után sem kérdezett meg mást a játék. Ezt parti közben néztem meg.
 **Állapot:** Megfelelt
 
 ### UAT-05 – Bolti vásárlás és kártyahátlapcsere
@@ -233,14 +233,14 @@ Pont: 0 → 15 Győzelem: 0 → 1 Győzelmi arány: 0% → 100% Helyezés:
 
 | Eset | Állapot | Hibaazonosító / megjegyzés |
 |---|---|---|
-| UAT-01 – Regisztráció | Megfelelt | Sikerült regisztrálnom, a már használt címet nem fogadta el. |
+| UAT-01 – Regisztráció | Nem felelt meg | Sikerült regisztrálnom, a már használt címet nem fogadta el. A név mentése nem felelt meg. |
 | UAT-02 – Helyi győzelem és jutalom | Megfelelt | Megkaptam a 15 érmét és 15 pontot, frissítés után is megmaradt. |
 | UAT-03 – Sikeres Svindli | Megfelelt | Mindkét esetben a lerakó kapta a halmot. |
 | UAT-04 – Téves Svindli | Megfelelt | Mindkét esetben a kihívó kapta a lapot. |
 | UAT-05 – Vásárlás és hátlapcsere | Megfelelt | A zöld hátlap jelent meg. |
 | UAT-06 – Ranglista frissülése | Megfelelt | 15 ponttal a harmadik helyre kerültem. |
 
-**Átvételi döntés:** ☒ Elfogadva ☐ Feltételekkel elfogadva ☐ Elutasítva  
+**Átvételi döntés:** ☐ Elfogadva ☒ Feltételekkel elfogadva ☐ Elutasítva  
 
 **Nem megfelelő pontok / hibajegyek:**
 
